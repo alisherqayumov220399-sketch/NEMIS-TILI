@@ -10,7 +10,7 @@
   <header>
     <h1>🇩🇪 Nemis tili o'qituvchisi</h1>
     <div class="controls">
-      <label title="Mikrofon qaysi tilni tinglaydi">
+      <label id="micLangLabel" title="Mikrofon qaysi tilni tinglaydi">
         Mikrofon tili
         <select id="micLang">
           <option value="de-DE">Nemischa</option>
@@ -20,6 +20,7 @@
       <label><input type="checkbox" id="ttsOn" checked /> Ovozli javob</label>
       <label title="AI gapirib bo'lgach, mikrofon avtomatik yoqiladi"><input type="checkbox" id="autoListen" /> Jonli suhbat</label>
       <label>Tezlik <input type="range" id="rate" min="0.6" max="1.2" step="0.05" value="0.9" /></label>
+      <span id="voiceInfo" class="voice-info"></span>
       <button id="newLesson" type="button">Yangi dars</button>
       <button id="toggleNotes" type="button">O'quvchi qaydi</button>
     </div>

@@ -32,6 +32,71 @@ const app = express();
 app.use(express.json({ limit: "200kb" }));
 app.use(express.static(path.join(here, "public")));
 
+// ---------- ElevenLabs (optional): natural TTS + speech-to-text ----------
+// The key stays on the server; the browser never sees it.
+const EL_KEY = process.env.ELEVENLABS_API_KEY || "";
+const EL_VOICE = process.env.ELEVENLABS_VOICE_ID || "JBFqnCBsd6RMkjVDRZzb";
+const EL_TTS_MODEL = process.env.ELEVENLABS_TTS_MODEL || "eleven_v3";
+const EL_STT_MODEL = process.env.ELEVENLABS_STT_MODEL || "scribe_v1";
+const EL_BASE = "https://api.elevenlabs.io/v1";
+
+async function elError(r) {
+  const body = await r.text().catch(() => "");
+  console.error(`ElevenLabs ${r.status}: ${body.slice(0, 500)}`);
+  if (r.status === 401) return "ElevenLabs API kaliti noto'g'ri.";
+  if (r.status === 429) return "ElevenLabs limiti yoki kreditlari tugadi.";
+  return `ElevenLabs xatosi (${r.status}).`;
+}
+
+app.get("/api/config", (_req, res) => {
+  res.json({ elevenlabs: Boolean(EL_KEY) });
+});
+
+app.post("/api/tts", async (req, res) => {
+  if (!EL_KEY) return res.status(501).json({ error: "ElevenLabs sozlanmagan" });
+  const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  if (!text || text.length > 3000) return res.status(400).json({ error: "Matn bo'sh yoki juda uzun" });
+  try {
+    const r = await fetch(
+      `${EL_BASE}/text-to-speech/${encodeURIComponent(EL_VOICE)}?output_format=mp3_44100_128`,
+      {
+        method: "POST",
+        headers: { "xi-api-key": EL_KEY, "Content-Type": "application/json", Accept: "audio/mpeg" },
+        body: JSON.stringify({ text, model_id: EL_TTS_MODEL }),
+      },
+    );
+    if (!r.ok) return res.status(502).json({ error: await elError(r) });
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.send(Buffer.from(await r.arrayBuffer()));
+  } catch (err) {
+    console.error(err);
+    res.status(502).json({ error: "ElevenLabs bilan aloqa yo'q." });
+  }
+});
+
+app.post("/api/stt", express.raw({ type: () => true, limit: "15mb" }), async (req, res) => {
+  if (!EL_KEY) return res.status(501).json({ error: "ElevenLabs sozlanmagan" });
+  if (!req.body?.length) return res.status(400).json({ error: "Audio bo'sh" });
+  try {
+    const form = new FormData();
+    const type = req.headers["content-type"] || "audio/webm";
+    form.append("file", new Blob([req.body], { type }), "speech." + (type.includes("mp4") ? "mp4" : "webm"));
+    form.append("model_id", EL_STT_MODEL);
+    // Language is auto-detected, so German and Uzbek both work without switching.
+    const r = await fetch(`${EL_BASE}/speech-to-text`, {
+      method: "POST",
+      headers: { "xi-api-key": EL_KEY },
+      body: form,
+    });
+    if (!r.ok) return res.status(502).json({ error: await elError(r) });
+    const j = await r.json();
+    res.json({ text: (j.text || "").trim(), language: j.language_code || null });
+  } catch (err) {
+    console.error(err);
+    res.status(502).json({ error: "ElevenLabs bilan aloqa yo'q." });
+  }
+});
+
 app.post("/api/chat", async (req, res) => {
   const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
   if (!text) return res.status(400).json({ error: "Bo'sh xabar" });
@@ -83,5 +148,5 @@ app.post("/api/reset", (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Nemis tili o'qituvchisi: http://localhost:${PORT}  (model: ${MODEL}, effort: ${EFFORT})`);
+  console.log(`Nemis tili o'qituvchisi: http://localhost:${PORT}  (model: ${MODEL}, effort: ${EFFORT}, ElevenLabs: ${EL_KEY ? "yoqilgan" : "o'chiq"})`);
 });

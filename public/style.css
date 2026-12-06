@@ -35,3 +35,4 @@ footer { padding: 8px 16px 14px; background: #fff; border-top: 1px solid #ddd; }
 @media (max-width: 760px) {
   #notesPanel { position: fixed; inset: 110px 0 0 0; width: auto; z-index: 5; }
 }
+.voice-info { opacity: .75; }

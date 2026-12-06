@@ -84,7 +84,57 @@ function splitSegments(text) {
   }
   return segs;
 }
+// ElevenLabs is used when the server has ELEVENLABS_API_KEY; otherwise the browser's own voices.
+let useEleven = false;
+let currentAudio = null, speakToken = 0;
+function stopSpeaking() {
+  speakToken++;
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
 function speakSegments(segs, onDone) {
+  stopSpeaking();
+  if (!segs.length) { onDone && onDone(); return; }
+  if (useEleven) speakEleven(segs, onDone);
+  else speakBrowser(segs, onDone);
+}
+function fetchTts(text) {
+  return fetch("/api/tts", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+  }).then(async (r) => {
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "TTS xatosi");
+    return URL.createObjectURL(await r.blob());
+  });
+}
+async function speakEleven(segs, onDone) {
+  const token = speakToken;
+  // Request the next segment while the current one plays.
+  const pending = segs.map(() => null);
+  const get = (i) => (pending[i] ??= fetchTts(segs[i].text));
+  try {
+    for (let i = 0; i < segs.length; i++) {
+      const url = await get(i);
+      if (i + 1 < segs.length) get(i + 1).catch(() => {});
+      if (token !== speakToken) return;
+      await new Promise((resolve, reject) => {
+        const a = new Audio(url);
+        currentAudio = a;
+        a.playbackRate = Number($("rate").value) || 1;
+        a.onended = () => { URL.revokeObjectURL(url); resolve(); };
+        a.onerror = () => reject(new Error("Audio ijro etilmadi"));
+        a.play().catch(reject);
+      });
+      if (token !== speakToken) return;
+    }
+    currentAudio = null;
+    onDone && onDone();
+  } catch (err) {
+    if (token !== speakToken) return;
+    setStatus("ElevenLabs ovozi ishlamadi (" + err.message + "), brauzer ovozi ishlatiladi.");
+    speakBrowser(segs, onDone);
+  }
+}
+function speakBrowser(segs, onDone) {
   if (!("speechSynthesis" in window)) { onDone && onDone(); return; }
   speechSynthesis.cancel();
   const rate = Number($("rate").value) || 0.9;
@@ -99,19 +149,92 @@ function speakSegments(segs, onDone) {
     if (i === segs.length - 1) u.onend = () => onDone && onDone();
     speechSynthesis.speak(u);
   });
-  if (!segs.length && onDone) onDone();
 }
 
-// ---------- Speech recognition ----------
+// ---------- Speech input ----------
+// With ElevenLabs: record audio and transcribe on the server (language auto-detected).
+// Without it: the browser's SpeechRecognition with the selected language.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, listening = false;
-if (!SR) {
-  micBtn.disabled = true;
-  micBtn.title = "Bu brauzer ovozli kiritishni qo'llamaydi (Chrome yoki Edge'dan foydalaning)";
+let rec = null, listening = false, recorder = null;
+
+function updateMicAvailability() {
+  const canRecord = useEleven && navigator.mediaDevices && window.MediaRecorder;
+  micBtn.disabled = !(canRecord || SR);
+  micBtn.title = micBtn.disabled
+    ? "Bu brauzer ovozli kiritishni qo'llamaydi (Chrome yoki Edge'dan foydalaning)"
+    : "Gapirish uchun bosing";
+  $("micLangLabel").hidden = Boolean(canRecord);
 }
+
 function startListening() {
-  if (!SR || listening || busy) return;
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  if (listening || busy) return;
+  stopSpeaking();
+  if (useEleven && navigator.mediaDevices && window.MediaRecorder) startRecording();
+  else if (SR) startBrowserRecognition();
+}
+function stopListening() {
+  if (recorder && recorder.state === "recording") recorder.stop();
+  else if (rec) rec.stop();
+}
+
+async function startRecording() {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    setStatus("Mikrofonga ruxsat berilmadi.");
+    return;
+  }
+  const chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+
+  // Simple silence detection: stop ~1.5 s after the speaker goes quiet.
+  const ctx = new AudioContext();
+  const analyser = ctx.createAnalyser();
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const buf = new Uint8Array(analyser.fftSize);
+  let heard = false, lastLoud = performance.now();
+  const startedAt = performance.now();
+  const timer = setInterval(() => {
+    analyser.getByteTimeDomainData(buf);
+    let peak = 0;
+    for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+    const now = performance.now();
+    if (peak > 12) { heard = true; lastLoud = now; }
+    if ((heard && now - lastLoud > 1500) || (!heard && now - startedAt > 8000) || now - startedAt > 60000) {
+      if (recorder.state === "recording") recorder.stop();
+    }
+  }, 100);
+
+  recorder.onstop = async () => {
+    clearInterval(timer);
+    stream.getTracks().forEach((t) => t.stop());
+    ctx.close();
+    listening = false;
+    micBtn.classList.remove("listening");
+    if (!heard || !chunks.length) { setStatus("Ovoz eshitilmadi. Qayta urinib ko'ring."); return; }
+    setStatus("Nutq matnga aylantirilmoqda...");
+    try {
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      const r = await fetch("/api/stt", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "STT xatosi");
+      if (!j.text) { setStatus("Nutq tanilmadi. Qayta urinib ko'ring."); return; }
+      setStatus("");
+      input.value = j.text;
+      send();
+    } catch (err) {
+      setStatus("Nutqni tanib bo'lmadi: " + err.message);
+    }
+  };
+  recorder.start();
+  listening = true;
+  micBtn.classList.add("listening");
+  setStatus("Tinglayapman... gapiring (nemischa yoki o'zbekcha). To'xtatish uchun 🎤 ni bosing.");
+}
+
+function startBrowserRecognition() {
   rec = new SR();
   rec.lang = $("micLang").value;
   rec.interimResults = true;
@@ -132,9 +255,9 @@ function startListening() {
   };
   rec.onend = () => {
     listening = false;
+    rec = null;
     micBtn.classList.remove("listening");
     if (finalText.trim()) { input.value = finalText.trim(); send(); }
-    else if (!statusEl.textContent.startsWith("Mikrofon")) setStatus("");
   };
   rec.start();
   listening = true;
@@ -142,7 +265,7 @@ function startListening() {
   setStatus(`Tinglayapman (${rec.lang === "de-DE" ? "nemischa" : "o'zbekcha"})... gapiring`);
 }
 micBtn.addEventListener("click", () => {
-  if (listening) rec && rec.stop(); else startListening();
+  if (listening) stopListening(); else startListening();
 });
 
 // ---------- Chat ----------
@@ -234,7 +357,7 @@ $("downloadNotes").onclick = () => {
 
 // ---------- Lesson lifecycle ----------
 async function newLesson() {
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  stopSpeaking();
   if (sessionId) fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId }) });
   sessionId = null;
   sessionStorage.removeItem("nemis-tili-session");
@@ -248,6 +371,12 @@ $("newLesson").onclick = () => { if (!busy) newLesson(); };
 
 // ---------- Init ----------
 loadSettings();
+updateMicAvailability();
+fetch("/api/config").then((r) => r.json()).then((c) => {
+  useEleven = Boolean(c.elevenlabs);
+  updateMicAvailability();
+  $("voiceInfo").textContent = useEleven ? "Ovoz: ElevenLabs" : "Ovoz: brauzer";
+}).catch(() => {});
 $("notes").value = localStorage.getItem(NOTES_KEY) || "";
 sessionId = sessionStorage.getItem("nemis-tili-session");
 const saved = JSON.parse(sessionStorage.getItem("nemis-tili-history") || "[]");
