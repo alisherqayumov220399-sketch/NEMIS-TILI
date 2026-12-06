@@ -225,7 +225,7 @@ async function ask(userText, { hidden = false } = {}) {
     history.pop(); el.remove();
     if (e && e.code === "not_granted") addMsg("err", "Claude'dan foydalanishga ruxsat berilmadi. Sahifani yangilab, ruxsat bering.");
     else if (e && e.code === "rate_limited") addMsg("err", "Juda ko'p so'rov. Bir daqiqadan keyin qayta yuboring.");
-    else if (e && e.name !== "AbortError") addMsg("err", "Xato: " + (e.message || e.code || "noma'lum"));
+    else if (e && e.name !== "AbortError") addMsg("err", "Xato" + (e.code ? " [" + e.code + "]" : "") + ": " + (e.message || "noma'lum"));
     setStatus("");
   } finally {
     busy = false; $("send").disabled = false; mic.disabled = false;
@@ -284,9 +284,8 @@ function showStart() {
 
 // ---------- Init ----------
 (async () => {
-  try { sample = await claude.use("sample"); } catch {}
-  try { tts = await claude.use("tts"); } catch {}
-  try { dict = await claude.use("dictation"); } catch {}
+  const use = (n) => (window.claude && claude.use ? claude.use(n) : Promise.resolve(null)).catch(() => null);
+  [sample, tts, dict] = await Promise.all([use("sample"), use("tts"), use("dictation")]);
   if (!tts) $("voiceBtn").hidden = true;
   if (dict) {
     mic.hidden = false;
@@ -300,7 +299,7 @@ function showStart() {
       }
     });
   } else $("liveBtn").hidden = true;
-  if (!sample) { setStatus(""); addMsg("err", "Bu sahifani claude.ai ichida oching — u yerda Claude bilan suhbat ishlaydi."); return; }
+  if (!sample) { setStatus(""); addMsg("err", "Claude bilan ulanish bu ko'rinishda ochilmadi [sample: yo'q]. Sahifani claude.ai saytida Chrome yoki Edge brauzerida oching, sahifani yangilang (F5) va so'ralganda «Allow use of Claude» tugmasini bosing."); return; }
   setStatus(dict ? "" : "Mikrofon bu ko'rinishda yo'q (Chrome yoki Claude ilovasida oching) — yozib gaplashish mumkin.");
   const saved = JSON.parse(store.get("nt-history", "[]") || "[]");
   if (saved.length) {
