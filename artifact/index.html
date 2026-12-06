@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Nemis tili o'qituvchisi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Figtree:wght@400;500;700&display=swap">
@@ -19,8 +19,9 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+body{height:100dvh}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px max(4vw,14px) 10px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(14px + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) 10px max(4vw,14px,env(safe-area-inset-left))}
 h1{font:700 clamp(22px,3vw,30px)/1.05 Fraunces,Georgia,serif;margin:0;flex:1 1 220px;text-wrap:balance}
 h1 .flag{display:inline-block;width:22px;height:15px;margin-right:10px;vertical-align:2px;border-radius:2px;
   background:linear-gradient(#111 0 33.3%,#d6312b 0 66.6%,var(--gold) 0)}
@@ -45,7 +46,7 @@ main{flex:1;display:flex;justify-content:center;padding:0 max(3vw,10px);overflow
 .msg.ai .de button{min-height:32px;padding:0 9px;font-size:13px;flex:none}
 .who{font-size:13px;color:var(--soft);margin-bottom:2px}
 .typing{color:var(--soft);font-style:italic}
-footer{display:flex;justify-content:center;padding:0 max(3vw,10px) 14px}
+footer{display:flex;justify-content:center;padding:0 max(3vw,10px) calc(14px + env(safe-area-inset-bottom))}
 .dock{width:min(860px,100%);background:var(--paper);border-top:1px solid var(--line);border-radius:0 0 14px 14px;
   padding:10px 12px;box-shadow:0 10px 30px rgba(20,30,50,.08)}
 #status{font-size:13px;color:var(--soft);min-height:20px;padding:0 4px 4px}
@@ -64,7 +65,27 @@ dialog p{font-size:14px;color:var(--soft);margin:0 0 10px}
 dialog textarea{width:100%;min-height:240px;font:15px/1.45 Figtree,system-ui,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;justify-content:flex-end}
 .note{font-size:13px;color:var(--soft);text-align:center;margin:6px 0 0}
-@media(max-width:600px){#chat{padding-left:52px}.book::before{left:38px}.tools button{padding:0 10px}}
+@media(max-width:600px){
+  header{gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
+  h1{font-size:20px;flex:1 1 100%}
+  h1 .flag{width:18px;height:12px;margin-right:8px}
+  .tools{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none;gap:6px}
+  .tools::-webkit-scrollbar{display:none}
+  .tools button{flex:none;min-height:40px;padding:0 12px;font-size:14px;border-radius:20px}
+  main{padding:0}
+  .book{border-radius:0;box-shadow:none;background-size:18px 18px}
+  .book::before{left:26px}
+  #chat{padding:14px 12px 14px 38px;gap:12px}
+  .msg{max-width:100%}
+  .msg.me{max-width:88%}
+  footer{padding:0 0 env(safe-area-inset-bottom)}
+  .dock{border-radius:0;box-shadow:0 -4px 14px rgba(20,30,50,.06);padding:8px 10px}
+  #mic{width:56px;min-height:48px}
+  #send{padding:0 12px}
+  .note{display:none}
+  dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:16px 16px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+  dialog textarea{min-height:40vh}
+}
 </style>
 </head>
 <body>
@@ -87,7 +108,7 @@ dialog textarea{width:100%;min-height:240px;font:15px/1.45 Figtree,system-ui,san
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>
     </button>
     <textarea id="input" rows="1" placeholder="Yozing yoki mikrofon orqali gapiring..."></textarea>
-    <button id="send" type="submit">Yuborish</button>
+    <button id="send" type="submit" aria-label="Yuborish">Yuborish</button>
   </form>
   <p class="note">AI ovozingizni eshitmaydi, faqat matnga aylantirilgan nutqni ko'radi — talaffuz haqidagi fikrlar taxminiy.</p>
 </div></footer>
@@ -300,7 +321,12 @@ function showStart() {
     });
   } else $("liveBtn").hidden = true;
   if (!sample) { setStatus(""); addMsg("err", "Claude bilan ulanish bu ko'rinishda ochilmadi [sample: yo'q]. Sahifani claude.ai saytida Chrome yoki Edge brauzerida oching, sahifani yangilang (F5) va so'ralganda «Allow use of Claude» tugmasini bosing."); return; }
-  setStatus(dict ? "" : "Mikrofon bu ko'rinishda yo'q (Chrome yoki Claude ilovasida oching) — yozib gaplashish mumkin.");
+  if (!dict) {
+    input.placeholder = "Yozing yoki klaviaturadagi 🎤 bilan gapiring";
+    setStatus(matchMedia("(pointer:coarse)").matches
+      ? "Gapirish uchun telefon klaviaturasidagi mikrofon tugmasidan foydalaning, so'ng «Yuborish»ni bosing."
+      : "Mikrofon bu ko'rinishda yo'q (Chrome yoki Edge'da oching) — yozib gaplashish mumkin.");
+  } else setStatus("");
   const saved = JSON.parse(store.get("nt-history", "[]") || "[]");
   if (saved.length) {
     history = saved;
