@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nemis tili — ovozli AI o'qituvchi</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>🇩🇪 Nemis tili o'qituvchisi</h1>
+    <div class="controls">
+      <label id="micLangLabel" title="Mikrofon qaysi tilni tinglaydi">
+        Mikrofon tili
+        <select id="micLang">
+          <option value="de-DE">Nemischa</option>
+          <option value="uz-UZ">O'zbekcha</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="ttsOn" checked /> Ovozli javob</label>
+      <label title="AI gapirib bo'lgach, mikrofon avtomatik yoqiladi"><input type="checkbox" id="autoListen" /> Jonli suhbat</label>
+      <label>Tezlik <input type="range" id="rate" min="0.6" max="1.2" step="0.05" value="0.9" /></label>
+      <span id="voiceInfo" class="voice-info"></span>
+      <button id="newLesson" type="button">Yangi dars</button>
+      <button id="toggleNotes" type="button">O'quvchi qaydi</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="chat" aria-live="polite"></section>
+
+    <aside id="notesPanel" hidden>
+      <h2>O'quvchi qaydi</h2>
+      <p class="hint">Dars oxirida AI "O'quvchi qaydi"ni tuzsa, u shu yerga avtomatik saqlanadi. Keyingi «Yangi dars»da AI shu qaydga tayanib davom etadi. Qo'lda ham tahrirlashingiz mumkin.</p>
+      <textarea id="notes" rows="14" placeholder="Hozircha qayd yo'q"></textarea>
+      <div class="row">
+        <button id="saveNotes" type="button">Saqlash</button>
+        <button id="downloadNotes" type="button">Yuklab olish (.txt)</button>
+        <button id="clearNotes" type="button">Tozalash</button>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div id="status"></div>
+    <form id="composer">
+      <button id="mic" type="button" title="Gapirish uchun bosing">🎤</button>
+      <textarea id="input" rows="1" placeholder="Yozing yoki 🎤 tugmasini bosib gapiring..."></textarea>
+      <button id="send" type="submit">Yuborish</button>
+    </form>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
