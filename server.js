@@ -36,7 +36,7 @@ app.use(express.static(path.join(here, "public")));
 // The key stays on the server; the browser never sees it.
 const EL_KEY = process.env.ELEVENLABS_API_KEY || "";
 const EL_VOICE = process.env.ELEVENLABS_VOICE_ID || "JBFqnCBsd6RMkjVDRZzb";
-const EL_TTS_MODEL = process.env.ELEVENLABS_TTS_MODEL || "eleven_v3";
+const EL_TTS_MODEL = process.env.ELEVENLABS_TTS_MODEL || "eleven_v4_turbo";
 const EL_STT_MODEL = process.env.ELEVENLABS_STT_MODEL || "scribe_v1";
 const EL_BASE = "https://api.elevenlabs.io/v1";
 

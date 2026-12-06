@@ -39,7 +39,7 @@ So'ng **Chrome yoki Edge**da `http://localhost:3000` ni oching (ovozli kiritish 
 | `PORT` | `3000` | Server porti |
 | `ELEVENLABS_API_KEY` | — | Berilsa, ElevenLabs ovozi va nutqni tanish yoqiladi |
 | `ELEVENLABS_VOICE_ID` | `JBFqnCBsd6RMkjVDRZzb` | ElevenLabs ovozi (Voices bo'limidan ID) |
-| `ELEVENLABS_TTS_MODEL` | `eleven_v3` | Ovoz modeli |
+| `ELEVENLABS_TTS_MODEL` | `eleven_v4_turbo` | Ovoz modeli (o'zbekcha + nemischa, tez) |
 | `ELEVENLABS_STT_MODEL` | `scribe_v1` | Nutqni tanish modeli |
 
 ElevenLabs kaliti faqat serverda turadi, brauzerga yuborilmaydi.
